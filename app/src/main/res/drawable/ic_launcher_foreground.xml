@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Libro abierto: dos páginas simétricas -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M30,34.5C38.5,30.5 47.5,30.5 54,34.5L54,73C47.5,69 38.5,69 30,73Z" />
+    <path
+        android:fillColor="#FFE0E7FF"
+        android:pathData="M78,34.5C69.5,30.5 60.5,30.5 54,34.5L54,73C60.5,69 69.5,69 78,73Z" />
+    <path
+        android:fillColor="#FF4F46E5"
+        android:pathData="M54,34.5L54,73"
+        android:strokeColor="#FF4F46E5"
+        android:strokeWidth="1.6" />
+</vector>

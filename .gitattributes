@@ -1,0 +1,18 @@
+# Normalizar a LF en el repositorio: el CI corre en Linux y necesita
+# que gradlew no tenga terminadores CRLF.
+* text=auto eol=lf
+
+# Scripts de Windows en CRLF.
+*.bat text eol=crlf
+gradlew.bat text eol=crlf
+
+# Binarios que no deben transformarse.
+*.jar binary
+*.apk binary
+*.aab binary
+*.dex binary
+*.so binary
+*.png binary
+*.webp binary
+*.jpg binary
+*.jpeg binary
