@@ -1,8 +1,11 @@
 package com.localstudy.assistant.data.local.model
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Process
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
@@ -31,7 +34,7 @@ class ModelDownloadWorker @AssistedInject constructor(
         val spec = ModelCatalog.byId(modelId)
             ?: return Result.failure(workDataOf(KEY_ERROR to "El modelo $modelId no está en el catálogo"))
 
-        setForeground(createForegroundInfo(spec))
+        startForegroundSafely(spec)
 
         return try {
             val file = downloader.download(spec) { downloaded, total ->
@@ -53,6 +56,31 @@ class ModelDownloadWorker @AssistedInject constructor(
         val modelId = inputData.getString(KEY_MODEL_ID).orEmpty()
         val spec = ModelCatalog.byId(modelId)
         return createForegroundInfo(spec)
+    }
+
+    /**
+     * Publica la notificación de progreso sin arriesgar un cierre de la app.
+     *
+     * Desde Android 12 el sistema prohíbe iniciar un servicio en primer plano si la
+     * app está en segundo plano (`ForegroundServiceStartNotAllowedException`). En ese
+     * caso se omite la notificación y la descarga sigue como trabajo normal.
+     */
+    private suspend fun startForegroundSafely(spec: ModelSpec?) {
+        if (!isAppInForeground()) return
+        try {
+            setForeground(createForegroundInfo(spec))
+        } catch (error: Exception) {
+            Log.w(TAG, "No se pudo mostrar la notificación de descarga", error)
+        }
+    }
+
+    private fun isAppInForeground(): Boolean {
+        val manager = applicationContext
+            .getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+        val importance = manager.runningAppProcesses
+            ?.firstOrNull { it.pid == Process.myPid() }
+            ?.importance ?: return false
+        return importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     private fun createForegroundInfo(spec: ModelSpec?): ForegroundInfo {
@@ -83,5 +111,6 @@ class ModelDownloadWorker @AssistedInject constructor(
         const val CHANNEL_ID = "model_downloads"
         private const val NOTIFICATION_ID = 2001
         private const val MAX_ATTEMPTS = 3
+        private const val TAG = "ModelDownloadWorker"
     }
 }

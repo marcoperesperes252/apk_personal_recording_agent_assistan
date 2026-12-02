@@ -26,6 +26,11 @@ class SettingsViewModel @Inject constructor(
     /** Estado de descarga de cada modelo, indexado por su id. */
     val modelStates: StateFlow<Map<String, ModelState>> = modelManager.states
 
+    /** Último error de descarga, para mostrarlo como aviso. */
+    val error: StateFlow<String?> = modelManager.error
+
+    fun clearError() = modelManager.clearError()
+
     /** Duración máxima de grabación, en minutos. */
     val maxRecordingMinutes: StateFlow<Int> = appPreferences.maxRecordingMinutes
         .stateIn(

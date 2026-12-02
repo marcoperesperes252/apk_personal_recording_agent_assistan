@@ -37,17 +37,31 @@ class ModelManager @Inject constructor(
     /** Estado actual de cada modelo del catálogo, indexado por su id. */
     val states: StateFlow<Map<String, ModelState>> = _states.asStateFlow()
 
+    private val _error = MutableStateFlow<String?>(null)
+
+    /** Último error al operar con las descargas, o `null` si no hubo ninguno. */
+    val error: StateFlow<String?> = _error.asStateFlow()
+
     init {
         scope.launch {
-            workManager.getWorkInfosByTagFlow(TAG_DOWNLOAD).collect { infos ->
-                _states.value = ModelCatalog.entries.associate { spec ->
-                    val info = infos.firstOrNull { work ->
-                        work.tags.contains(uniqueWorkName(spec.id))
+            try {
+                workManager.getWorkInfosByTagFlow(TAG_DOWNLOAD).collect { infos ->
+                    _states.value = ModelCatalog.entries.associate { spec ->
+                        val info = infos.firstOrNull { work ->
+                            work.tags.contains(uniqueWorkName(spec.id))
+                        }
+                        spec.id to resolveState(spec, info)
                     }
-                    spec.id to resolveState(spec, info)
                 }
+            } catch (error: Exception) {
+                _error.value = error.message ?: "No se pudo consultar el estado de las descargas"
             }
         }
+    }
+
+    /** Descarta el último error mostrado en la interfaz. */
+    fun clearError() {
+        _error.value = null
     }
 
     /** Estado de un modelo concreto. */
@@ -61,11 +75,15 @@ class ModelManager @Inject constructor(
             .addTag(uniqueWorkName(spec.id))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        workManager.enqueueUniqueWork(
-            uniqueWorkName(spec.id),
-            ExistingWorkPolicy.REPLACE,
-            request,
-        )
+        try {
+            workManager.enqueueUniqueWork(
+                uniqueWorkName(spec.id),
+                ExistingWorkPolicy.REPLACE,
+                request,
+            )
+        } catch (error: Exception) {
+            _error.value = error.message ?: "No se pudo iniciar la descarga"
+        }
     }
 
     /**
@@ -75,12 +93,20 @@ class ModelManager @Inject constructor(
      * reanuda la descarga desde el último byte gracias a la petición `Range`.
      */
     fun pauseDownload(spec: ModelSpec) {
-        workManager.cancelUniqueWork(uniqueWorkName(spec.id))
+        try {
+            workManager.cancelUniqueWork(uniqueWorkName(spec.id))
+        } catch (error: Exception) {
+            _error.value = error.message ?: "No se pudo pausar la descarga"
+        }
     }
 
     /** Elimina el modelo del dispositivo y cualquier descarga parcial. */
     fun deleteModel(spec: ModelSpec) {
-        workManager.cancelUniqueWork(uniqueWorkName(spec.id))
+        try {
+            workManager.cancelUniqueWork(uniqueWorkName(spec.id))
+        } catch (error: Exception) {
+            _error.value = error.message ?: "No se pudo cancelar la descarga"
+        }
         downloader.delete(spec)
     }
 

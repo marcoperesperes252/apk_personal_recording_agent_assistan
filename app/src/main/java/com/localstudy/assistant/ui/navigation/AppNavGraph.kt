@@ -1,7 +1,12 @@
 package com.localstudy.assistant.ui.navigation
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -92,7 +97,10 @@ fun AppRoot() {
             startDestination = Destination.Home.route,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding.calculateBottomPadding()),
+                .padding(innerPadding.calculateBottomPadding())
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                ),
         ) {
             composable(Destination.Home.route) {
                 HomeScreen(

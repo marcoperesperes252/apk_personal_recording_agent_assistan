@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -50,9 +51,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -129,16 +132,7 @@ fun RecorderScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        text = RecordingService.formatElapsed(elapsed),
-                        style = MaterialTheme.typography.displayMedium,
-                        fontFamily = FontFamily.Monospace,
-                        color = if (isRecording) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
+                    RecordingTimer(elapsedMs = elapsed, isRecording = isRecording)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = if (isRecording) {
@@ -258,6 +252,35 @@ fun RecorderScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Reloj de grabación que reduce su tamaño cuando la pantalla es estrecha o la
+ * persona usuaria tiene una escala de fuente grande, para que nunca se recorte.
+ */
+@Composable
+private fun RecordingTimer(elapsedMs: Long, isRecording: Boolean) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        val fontSize = (maxWidth.value / (0.62f * 8f) / fontScale).coerceIn(18f, 45f)
+        Text(
+            text = RecordingService.formatElapsed(elapsedMs),
+            style = MaterialTheme.typography.displayMedium.copy(fontSize = fontSize.sp),
+            fontFamily = FontFamily.Monospace,
+            color = if (isRecording) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
+            softWrap = false,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
