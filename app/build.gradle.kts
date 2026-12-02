@@ -86,6 +86,19 @@ hilt {
     enableAggregatingTask = false
 }
 
+// Algunas dependencias transitivas arrastran kotlin-parcelize-runtime y
+// kotlin-android-extensions-runtime en 1.9.22, cuya resolución falla en el CI.
+// Se alinean con la versión de Kotlin del proyecto.
+val kotlinVersion = libs.versions.kotlin.get()
+configurations.all {
+    resolutionStrategy {
+        force(
+            "org.jetbrains.kotlin:kotlin-parcelize-runtime:$kotlinVersion",
+            "org.jetbrains.kotlin:kotlin-android-extensions-runtime:$kotlinVersion",
+        )
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

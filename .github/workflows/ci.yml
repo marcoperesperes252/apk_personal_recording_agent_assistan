@@ -28,7 +28,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Assemble debug APK
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon --refresh-dependencies
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
