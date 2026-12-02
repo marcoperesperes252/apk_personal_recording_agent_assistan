@@ -4,6 +4,43 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y el
 versionado en [SemVer](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Añadido (Milestone 2: grabación de audio)
+
+- `RecordingService`: servicio en primer plano con `foregroundServiceType="microphone"` que
+  captura con `AudioRecord` a PCM 16 kHz mono 16 bits y escribe WAV (cabecera RIFF de 44 bytes).
+- Notificación persistente con el tiempo transcurrido y acción "Detener" para cortar la
+  grabación sin abrir la app.
+- Detección de interrupciones mediante `AudioManager.AudioRecordingCallback` (API 29+),
+  con los errores de lectura de `AudioRecord` como respaldo en versiones anteriores.
+- Límite de grabación configurable (30/60/120/180 minutos) leído de DataStore.
+- Pantalla de grabación con temporizador, forma de onda en vivo, permisos en tiempo de
+  ejecución y lista de grabaciones con eliminación.
+- `WavWriter` con reescritura de la cabecera al finalizar, y `RecordingSession` como
+  fuente de verdad compartida entre el servicio y la UI.
+- Cada grabación se registra en Room con estado `RECORDED` y su ruta al fichero WAV.
+
+### Añadido (Milestone 3: gestor de modelos)
+
+- `ModelCatalog` con 8 modelos y datos verificados contra la API de Hugging Face
+  (URL de descarga directa, tamaño exacto y SHA-256).
+- `ModelDownloader`: descarga reanudable con OkHttp y cabecera `Range`, escritura en un
+  fichero `.part` y verificación SHA-256 antes de instalar el modelo.
+- `ModelDownloadWorker` (WorkManager + Hilt) con notificación de progreso, reintentos
+  con espera exponencial yForeground service de tipo `dataSync`.
+- `ModelManager` que expone el estado de cada modelo (descargando, pausado, instalado,
+  fallido) como `StateFlow`.
+- Pantalla de Ajustes con el catálogo grouped por tipo, barra de progreso, pausa,
+  reanudación, eliminación y selección del modelo de STT y de LLM.
+- Preferencias de duración máxima de grabación y resumen del apartado de privacidad.
+- `NetworkModule` de Hilt con el cliente OkHttp y WorkManager.
+
+### Añadido (infraestructura)
+
+- `.gitattributes` para normalizar los finales de línea a LF y que el CI funcione en Linux.
+- Dependencias `okhttp` 4.12.0, `work-runtime-ktx` 2.10.0 y `androidx.hilt:hilt-work` 1.2.0.
+
 ## [0.1.0] - 2026-11-29
 
 ### Añadido (Milestone 1)

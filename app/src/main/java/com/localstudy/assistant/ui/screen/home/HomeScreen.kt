@@ -52,6 +52,7 @@ private data class Feature(
     val description: String,
     val milestone: String,
     val icon: ImageVector,
+    val ready: Boolean = false,
 )
 
 private val FEATURES = listOf(
@@ -61,6 +62,7 @@ private val FEATURES = listOf(
         description = "Audio WAV 16 kHz mono desde un servicio en primer plano.",
         milestone = "2",
         icon = Icons.Rounded.Mic,
+        ready = true,
     ),
     Feature(
         destination = Destination.Transcript,
@@ -96,6 +98,7 @@ private val FEATURES = listOf(
         description = "Gestión de modelos, almacenamiento y preferencias de grabación.",
         milestone = "3",
         icon = Icons.Rounded.Settings,
+        ready = true,
     ),
 )
 
@@ -323,13 +326,21 @@ private fun FeatureCard(feature: Feature, onClick: () -> Unit) {
 
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
+                color = if (feature.ready) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer
+                },
             ) {
                 Text(
-                    text = "M${feature.milestone}",
+                    text = if (feature.ready) "Listo" else "M${feature.milestone}",
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = if (feature.ready) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    },
                 )
             }
         }

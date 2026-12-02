@@ -4,8 +4,8 @@ Asistente de estudio para Android **100% offline** (tras descargar los modelos):
 las transcribe con Whisper, resume con un LLM local, importa PDF y genera exámenes de
 autoevaluación. Ningún audio, documento o texto sale del dispositivo.
 
-> **Estado:** Milestone 1 completado (scaffold + infraestructura). Los motores nativos
-> (Whisper, llama.cpp, Piper, Silero) se integran a partir del Milestone 2.
+> **Estado:** Milestones 1-3 completados (scaffold, grabación y gestor de modelos). Los motores
+> nativos (Whisper, llama.cpp, Piper, Silero) se integran a partir del Milestone 4.
 
 ---
 
@@ -29,6 +29,7 @@ Privacidad total. Todo el procesamiento ocurre en el dispositivo:
 | Async | Coroutines + Flow |
 | Persistencia | Room 2.6.1 + DataStore 1.1.1 |
 | Navegación | Navigation Compose 2.8.3 |
+| Descargas | WorkManager 2.10.0 + OkHttp 4.12.0 |
 | Tests | JUnit 5, Turbine, MockK, Compose UI Test |
 | Build | AGP 8.7.3, Gradle 8.10.2, JDK 17 |
 
@@ -40,8 +41,8 @@ Configuración Android: `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35` y
 | Milestone | Alcance | Estado |
 | --- | --- | --- |
 | 1 | Scaffold, Hilt, Room, Compose, Navigation, CI | Completado |
-| 2 | Grabación de audio (foreground service, WAV 16 kHz) | Pendiente |
-| 3 | Gestor de modelos (WorkManager, SHA-256) | Pendiente |
+| 2 | Grabación de audio (foreground service, WAV 16 kHz) | Completado |
+| 3 | Gestor de modelos (WorkManager, SHA-256) | Completado |
 | 4 | Transcripción con whisper.cpp (JNI) | Pendiente |
 | 5 | LLM con llama.cpp (JNI) y resúmenes | Pendiente |
 | 6 | Importación PDF y generación de exámenes | Pendiente |
@@ -95,9 +96,10 @@ Salidas:
 
 ```text
 app/src/main/java/com/localstudy/assistant/
-├── LocalStudyApp.kt                 # @HiltAndroidApp
+├── LocalStudyApp.kt                 # @HiltAndroidApp + WorkManager de Hilt
 ├── di/
 │   ├── DatabaseModule.kt            # Room + DataStore
+│   ├── NetworkModule.kt             # OkHttp + WorkManager
 │   └── RepositoryModule.kt          # bindings de repositorios
 ├── data/
 │   ├── local/
@@ -105,21 +107,25 @@ app/src/main/java/com/localstudy/assistant/
 │   │   │   ├── AppDatabase.kt
 │   │   │   ├── entity/              # Recording, Transcript, Segment, Document, Quiz
 │   │   │   └── dao/                 # RecordingDao, TranscriptDao, DocumentDao, QuizDao
+│   │   ├── model/                   # ModelCatalog, ModelDownloader, ModelManager, worker
 │   │   └── prefs/AppPreferences.kt  # DataStore: modelos seleccionados, duración máxima
 │   └── repository/                  # AudioRepositoryImpl, DocumentRepositoryImpl, QuizRepositoryImpl
 ├── domain/
-│   ├── model/Models.kt              # modelos puros
+│   ├── model/Models.kt              # modelos puros + RecordingState
 │   └── repository/Repositories.kt   # interfaces
 ├── engine/
 │   ├── WhisperEngine.kt             # contrato JNI (M4)
-│   └── LlamaEngine.kt               # contrato JNI + GBNF (M5)
-├── ui/
-│   ├── MainActivity.kt
-│   ├── theme/                       # Material 3 claro/oscuro
-│   ├── navigation/AppNavGraph.kt    # 7 destinos, barra inferior de 4 pestañas
-│   ├── components/                  # AppScaffold, MilestonePlaceholder
-│   └── screen/                      # home, recorder, transcript, documents, quiz, voice, settings
-└── res/                             # icono adaptativo, temas, strings
+│   ├── LlamaEngine.kt               # contrato JNI + GBNF (M5)
+│   └── WavWriter.kt                 # escritura de WAV PCM 16 bits
+├── service/
+│   ├── RecordingService.kt          # servicio en primer plano de captura
+│   └── RecordingSession.kt          # estado compartido servicio <-> UI
+└── ui/
+    ├── MainActivity.kt
+    ├── theme/                       # Material 3 claro/oscuro
+    ├── navigation/AppNavGraph.kt    # 7 destinos, barra inferior de 4 pestañas
+    ├── components/                  # AppScaffold, MilestonePlaceholder, WaveformVisualizer
+    └── screen/                      # home, recorder, transcript, documents, quiz, voice, settings
 ```
 
 ## Modelo de datos
@@ -154,13 +160,52 @@ Las preguntas de un examen se serializan a JSON en la capa de datos mediante
 | `RECORD_AUDIO` | Grabación de clases | M2 |
 | `POST_NOTIFICATIONS` | Notificación del servicio en primer plano | M2 |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MICROPHONE` | Servicio de grabación | M2 |
+| `FOREGROUND_SERVICE_DATA_SYNC` | Descarga de modelos en primer plano | M3 |
 | `INTERNET` / `ACCESS_NETWORK_STATE` | Descarga inicial de modelos | M3 |
+
+## Grabación de audio
+
+La pestaña *Grabar* ya es funcional:
+
+- `RecordingService` es un servicio en primer plano con `foregroundServiceType="microphone"`
+  que sobrevive al bloqueo de la pantalla.
+- La captura usa `AudioRecord` con PCM 16 kHz mono de 16 bits y se guarda en WAV, el
+  formato que espera whisper.cpp.
+- La notificación persistente muestra el tiempo transcurrido y permite detener la
+  grabación sin abrir la app.
+- Una llamada u otra app que tome el micrófono interrumpen la captura de forma
+  controlada y el audio ya grabado se conserva.
+- El límite por grabación se ajusta en *Ajustes* (30, 60, 120 o 180 minutos).
+- Al terminar, la grabación se registra en Room con su duración y la ruta del WAV.
 
 ## Descarga de modelos
 
-Aún no implementada. El catálogo, el descargador reanudable con WorkManager y OkHttp, la
-verificación SHA-256 y el guardado en `getExternalFilesDir("models")` se construyen en el
-Milestone 3. Los modelos nunca se empaquetan en el APK.
+*Milestone 3.* El catálogo vive en `ModelCatalog.kt` y cada entrada lleva la URL de
+descarga directa, el tamaño exacto y el SHA-256 del fichero, comprobados contra la API
+de Hugging Face.
+
+| id | Modelo | Tamaño | Licencia |
+| --- | --- | --- | --- |
+| `whisper-tiny` | Whisper Tiny (multilingüe) | 74 MB | MIT |
+| `whisper-base` | Whisper Base (multilingüe) | 141 MB | MIT |
+| `qwen2.5-0.5b-q4` | Qwen 2.5 0.5B Instruct (Q4_K_M) | 469 MB | Apache-2.0 |
+| `qwen2.5-1.5b-q4` | Qwen 2.5 1.5B Instruct (Q4_K_M) | 1.04 GB | Apache-2.0 |
+| `gemma-3-1b-q4` | Gemma 3 1B Instruct (Q4_K_M) | 769 MB | Gemma Terms of Use |
+| `piper-es-mx-claude` | Piper Voz ES-MX (claude, alta) | 60 MB | MIT |
+| `piper-es-mx-claude-config` | Piper ES-MX (configuración) | 5 KB | MIT |
+| `silero-vad` | Silero VAD (ONNX) | 2.1 MB | MIT |
+
+Cómo funciona:
+
+- La descarga corre en un trabajo de WorkManager con notificación de progreso y
+  reintentos con espera exponencial.
+- Es **reanudable**: el fichero se escribe como `.part` y, al reanudar, se pide el
+  rango restante con la cabecera `Range`. Pausar y continuar no reinicia la descarga.
+- El SHA-256 se verifica antes de instalar: un fichero corrupto o truncado nunca
+  queda como modelo válido.
+- Los modelos se guardan en `getExternalFilesDir("models")`, que no se borra al
+  limpiar la caché de la app.
+- Los modelos nunca se empaquetan en el APK.
 
 ## Release
 
