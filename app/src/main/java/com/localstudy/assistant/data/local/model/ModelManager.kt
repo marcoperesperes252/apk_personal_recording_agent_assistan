@@ -42,8 +42,7 @@ class ModelManager @Inject constructor(
             workManager.getWorkInfosByTagFlow(TAG_DOWNLOAD).collect { infos ->
                 _states.value = ModelCatalog.entries.associate { spec ->
                     val info = infos.firstOrNull { work ->
-                        work.tags.contains(TAG_DOWNLOAD) &&
-                            work.inputData.getString(ModelDownloadWorker.KEY_MODEL_ID) == spec.id
+                        work.tags.contains(uniqueWorkName(spec.id))
                     }
                     spec.id to resolveState(spec, info)
                 }
@@ -59,6 +58,7 @@ class ModelManager @Inject constructor(
         val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
             .setInputData(workDataOf(ModelDownloadWorker.KEY_MODEL_ID to spec.id))
             .addTag(TAG_DOWNLOAD)
+            .addTag(uniqueWorkName(spec.id))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         workManager.enqueueUniqueWork(

@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Handler
@@ -276,8 +277,10 @@ class RecordingService : Service() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val manager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         val callback = object : AudioManager.AudioRecordingCallback() {
-            override fun onRecordingConfigChanged(config: AudioManager.AudioRecordingConfiguration) {
-                if (config.audioSource != MediaRecorder.AudioSource.MIC) {
+            override fun onRecordingConfigChanged(configs: List<AudioRecordingConfiguration>) {
+                if (configs.isNotEmpty() &&
+                    configs.none { it.audioSource == MediaRecorder.AudioSource.MIC }
+                ) {
                     stopRequested = true
                 }
             }
