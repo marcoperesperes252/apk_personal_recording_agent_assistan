@@ -79,6 +79,13 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// La tarea de agregación de Hilt falla al transformar los jars de runtime de
+// Kotlin (kotlin-parcelize-runtime / kotlin-android-extensions-runtime) con
+// Gradle 8.10. Se usa la tarea aislada, válida para un único módulo.
+hilt {
+    enableAggregatingTask = false
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
