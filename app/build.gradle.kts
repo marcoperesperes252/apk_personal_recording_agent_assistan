@@ -25,10 +25,11 @@ android {
             useSupportLibrary = true
         }
 
-        // Solo arquitectura de 64 bits: los motores nativos (whisper.cpp, llama.cpp)
-        // se compilan exclusivamente para arm64-v8a.
+        // Se incluyen 64 y 32 bits: algunas librerías AndroidX traen .so nativos y
+        // el LG K71 (Android 12) usa una userspace de 32 bits. Cuando se integren
+        // whisper.cpp/llama.cpp habrá que compilar también su variante armeabi-v7a.
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 
