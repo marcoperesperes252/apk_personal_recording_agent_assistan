@@ -23,6 +23,7 @@ data class QuizEntity(
     val documentId: String,
     val createdAt: Long,
     val questionsJson: String,
+    val documentIdsJson: String = "[]",
 )
 
 /** DTO serializable para `QuizEntity.questionsJson`. Mantiene la serialización fuera del dominio. */

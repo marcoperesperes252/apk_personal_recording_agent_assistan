@@ -5,6 +5,9 @@ enum class RecordingStatus {
     /** Audio capturado en disco, aún sin transcribir. */
     RECORDED,
 
+    /** Whisper está procesando el audio en este momento. */
+    TRANSCRIBING,
+
     /** Whisper terminó y la transcripción está persistida. */
     TRANSCRIBED,
 
@@ -36,6 +39,7 @@ data class Transcript(
     val language: String,
     val fullText: String,
     val segments: List<TranscriptSegment>,
+    val summary: String = "",
 )
 
 data class Document(
@@ -43,6 +47,8 @@ data class Document(
     val title: String,
     val pdfPath: String,
     val importedAt: Long,
+    val text: String = "",
+    val pageCount: Int = 0,
 )
 
 data class QuizQuestion(
@@ -57,4 +63,6 @@ data class Quiz(
     val documentId: String,
     val createdAt: Long,
     val questions: List<QuizQuestion>,
+    /** Documentos usados como fuente. Puede haber uno o varios PDFs. */
+    val documentIds: List<String> = listOf(documentId),
 )

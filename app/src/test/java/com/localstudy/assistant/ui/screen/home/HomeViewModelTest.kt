@@ -98,11 +98,15 @@ private class FakeAudioRepository(
 ) : AudioRepository {
     override fun observeRecordings(): Flow<List<Recording>> = recordings
 
+    override fun observeRecording(recordingId: String): Flow<Recording?> = flowOf(null)
+
     override fun observeTranscript(recordingId: String): Flow<Transcript?> = flowOf(null)
 
     override suspend fun saveRecording(recording: Recording) = Unit
 
     override suspend fun updateStatus(recordingId: String, status: RecordingStatus) = Unit
+
+    override suspend fun tryMarkTranscribing(recordingId: String): Boolean = true
 
     override suspend fun deleteRecording(recordingId: String) = Unit
 
@@ -114,6 +118,8 @@ private class FakeDocumentRepository(
 ) : DocumentRepository {
     override fun observeDocuments(): Flow<List<Document>> = documents
 
+    override fun observeDocument(documentId: String): Flow<Document?> = flowOf(null)
+
     override suspend fun saveDocument(document: Document) = Unit
 
     override suspend fun deleteDocument(documentId: String) = Unit
@@ -124,7 +130,11 @@ private class FakeQuizRepository(
 ) : QuizRepository {
     override fun observeQuizzes(): Flow<List<Quiz>> = quizzes
 
+    override fun observeQuizzesForDocument(documentId: String): Flow<List<Quiz>> = quizzes
+
     override suspend fun saveQuiz(quiz: Quiz) = Unit
 
     override suspend fun deleteQuiz(quizId: String) = Unit
+
+    override suspend fun deleteQuizzesForDocument(documentId: String) = Unit
 }

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Quiz
-import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Card
@@ -60,44 +59,48 @@ private data class Feature(
 private val FEATURES = listOf(
     Feature(
         destination = Destination.Recorder,
-        title = "Grabar una clase",
-        description = "Audio WAV 16 kHz mono desde un servicio en primer plano.",
+        title = "Grabar una reunión",
+        description = "Graba reuniones, entrevistas o notas de voz con excelente calidad.",
         milestone = "2",
         icon = Icons.Rounded.Mic,
         ready = true,
     ),
     Feature(
         destination = Destination.Transcript,
-        title = "Transcripción y resumen",
-        description = "Whisper local convierte el audio en texto y el LLM resume las ideas clave.",
+        title = "Transcripción y acta",
+        description = "Convierte la reunión en texto y obtén un resumen con acuerdos, ideas y pendientes.",
         milestone = "4-5",
         icon = Icons.Rounded.GraphicEq,
+        ready = true,
     ),
     Feature(
         destination = Destination.Documents,
         title = "Documentos PDF",
-        description = "Importa PDF digitales y conserva su texto en el dispositivo.",
+        description = "Importa documentos PDF y consulta su contenido sin salir de la app.",
         milestone = "6",
         icon = Icons.Rounded.Description,
+        ready = true,
     ),
     Feature(
         destination = Destination.Quiz,
-        title = "Exámenes de autoevaluación",
-        description = "Preguntas de opción múltiple generadas con gramática GBNF.",
+        title = "Cuestionarios de práctica",
+        description = "Practica con preguntas creadas a partir del contenido de tus documentos.",
         milestone = "6",
         icon = Icons.Rounded.Quiz,
+        ready = true,
     ),
     Feature(
         destination = Destination.Voice,
         title = "Asistente de voz",
-        description = "VAD, STT, LLM y TTS encadenados sin salir del dispositivo.",
+        description = "Pregunta por voz y encuentra respuestas en tus grabaciones y documentos.",
         milestone = "7",
         icon = Icons.Rounded.Hearing,
+        ready = true,
     ),
     Feature(
         destination = Destination.Settings,
-        title = "Ajustes y modelos",
-        description = "Gestión de modelos, almacenamiento y preferencias de grabación.",
+        title = "Ajustes y almacenamiento",
+        description = "Administra el espacio, la privacidad y las preferencias de la app.",
         milestone = "3",
         icon = Icons.Rounded.Settings,
         ready = true,
@@ -158,7 +161,7 @@ private fun HomeHeader() {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.School,
+                imageVector = Icons.Rounded.Mic,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimary,
             )
@@ -168,13 +171,13 @@ private fun HomeHeader() {
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "LocalStudyAssistant",
+                text = "MinutaAI",
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "Asistente de estudio 100% offline",
+                text = "Tu secretaria de reuniones",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -230,12 +233,12 @@ private fun StatsRow(state: HomeUiState) {
         )
         StatTile(
             value = state.documents.toString(),
-            label = "Documentos",
+            label = "PDF",
             modifier = Modifier.weight(1f),
         )
         StatTile(
             value = state.quizzes.toString(),
-            label = "Exámenes",
+            label = "Cuestionarios",
             modifier = Modifier.weight(1f),
         )
     }
@@ -303,7 +306,7 @@ private fun FeatureCard(feature: Feature, onClick: () -> Unit) {
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
             Box(
                 modifier = Modifier
@@ -333,31 +336,33 @@ private fun FeatureCard(feature: Feature, onClick: () -> Unit) {
                     text = feature.description,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-
-            Spacer(Modifier.width(8.dp))
-
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = if (feature.ready) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.secondaryContainer
-                },
-            ) {
-                Text(
-                    text = if (feature.ready) "Listo" else "M${feature.milestone}",
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelMedium,
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
                     color = if (feature.ready) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        MaterialTheme.colorScheme.primaryContainer
                     } else {
-                        MaterialTheme.colorScheme.onSecondaryContainer
+                        MaterialTheme.colorScheme.secondaryContainer
                     },
-                )
+                ) {
+                    Text(
+                        text = if (feature.ready) {
+                            "Listo"
+                        } else {
+                            "Pendiente · hito ${feature.milestone}"
+                        },
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (feature.ready) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        },
+                    )
+                }
             }
         }
     }

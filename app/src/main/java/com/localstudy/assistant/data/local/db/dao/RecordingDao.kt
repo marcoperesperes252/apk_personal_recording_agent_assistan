@@ -22,6 +22,13 @@ interface RecordingDao {
     @Query("UPDATE recordings SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: String, status: RecordingStatus)
 
+    /**
+     * Marca la grabación como transcribiendo solo si nadie más lo hizo todavía.
+     * Devuelve las filas modificadas: 0 significa que otra tarea ya la tomó.
+     */
+    @Query("UPDATE recordings SET status = :status WHERE id = :id AND status != :status")
+    suspend fun updateStatusIfDifferent(id: String, status: RecordingStatus): Int
+
     @Query("DELETE FROM recordings WHERE id = :id")
     suspend fun deleteById(id: String)
 }

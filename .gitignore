@@ -20,6 +20,15 @@ captures/
 *.class
 *.log
 
+# Firma local (no subir al repositorio)
+keystore.properties
+keystore/
+*.jks
+*.keystore
+
+# Artefactos y copias locales de distribución
+dist/
+
 # OS
 .DS_Store
 Thumbs.db

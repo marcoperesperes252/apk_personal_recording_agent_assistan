@@ -22,6 +22,14 @@ class DestinationTest {
     }
 
     @Test
+    fun `quiz route joins multiple documents when provided`() {
+        assertEquals(
+            "quiz?documentIds=doc-7,doc-8",
+            Destination.quizRoute(listOf("doc-7", "doc-8")),
+        )
+    }
+
+    @Test
     fun `bottom bar only exposes the four top level destinations`() {
         assertEquals(
             listOf("home", "recorder", "documents", "settings"),

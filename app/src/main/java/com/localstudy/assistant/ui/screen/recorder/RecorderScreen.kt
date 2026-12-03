@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,9 +27,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,10 +42,14 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,13 +64,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.localstudy.assistant.domain.model.PlaybackState
 import com.localstudy.assistant.domain.model.Recording
 import com.localstudy.assistant.domain.model.RecordingState
+import com.localstudy.assistant.domain.model.RecordingStatus
 import com.localstudy.assistant.service.RecordingService
 import com.localstudy.assistant.ui.components.AppScaffold
 import com.localstudy.assistant.ui.components.WaveformVisualizer
@@ -72,12 +85,16 @@ private const val WAVEFORM_BARS = 48
 
 @Composable
 fun RecorderScreen(
+    onOpenTranscript: (String) -> Unit,
     viewModel: RecorderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.recordingState.collectAsStateWithLifecycle()
     val recordings by viewModel.recordings.collectAsStateWithLifecycle()
+    val playback by viewModel.playbackState.collectAsStateWithLifecycle()
     val maxMinutes by viewModel.maxRecordingMinutes.collectAsStateWithLifecycle()
+    val isImporting by viewModel.isImporting.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var pendingDelete by remember { mutableStateOf<Recording?>(null) }
 
     val context = LocalContext.current
     var hasAudioPermission by remember { mutableStateOf(context.hasAudioPermission()) }
@@ -88,6 +105,12 @@ fun RecorderScreen(
     ) { result ->
         hasAudioPermission = result[Manifest.permission.RECORD_AUDIO] == true
         hasNotificationPermission = result[Manifest.permission.POST_NOTIFICATIONS] == true
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) viewModel.importAudio(uri)
     }
 
     val amplitudes = remember { mutableStateListOf<Float>() }
@@ -113,9 +136,23 @@ fun RecorderScreen(
                     "Grabación guardada (${RecordingService.formatElapsed(event.durationMs)})",
                 )
 
+                is RecorderEvent.Imported -> snackbarHostState.showSnackbar(
+                    "Audio importado: ${event.title}",
+                )
+
+                is RecorderEvent.Deleted -> snackbarHostState.showSnackbar(
+                    "Grabaci\u00f3n eliminada: ${event.title}",
+                )
+
                 is RecorderEvent.Failed -> snackbarHostState.showSnackbar(event.message)
             }
         }
+    }
+
+    LaunchedEffect(playback.error) {
+        val message = playback.error ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.clearPlaybackError()
     }
 
     val isRecording = state is RecordingState.Recording
@@ -136,9 +173,9 @@ fun RecorderScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = if (isRecording) {
-                            "Grabando en WAV 16 kHz mono · máx. $maxMinutes min"
+                            "Grabando · máx. $maxMinutes min"
                         } else {
-                            "Toca el micrófono para grabar una clase"
+                            "Toca el micrófono para grabar una reunión"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -177,6 +214,44 @@ fun RecorderScreen(
                             }
                         },
                     )
+                }
+            }
+
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    OutlinedButton(
+                        onClick = { importLauncher.launch(arrayOf("audio/*")) },
+                        enabled = !isImporting && !isRecording,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AudioFile,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (isImporting) {
+                                "Importando audio…"
+                            } else {
+                                "Importar audio del dispositivo"
+                            },
+                        )
+                    }
+                    if (isImporting) {
+                        Spacer(Modifier.height(10.dp))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Preparando el audio para transcribir…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
 
@@ -235,8 +310,8 @@ fun RecorderScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = "Todavía no hay grabaciones. Las que guardes aparecerán aquí " +
-                                "y se transcribirán con Whisper en el Milestone 4.",
+                            text = "Todavía no hay grabaciones. Graba una reunión o importa un " +
+                                "audio y aparecerá aquí para transcribirlo automáticamente.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
@@ -247,11 +322,43 @@ fun RecorderScreen(
                 items(recordings, key = { it.id }) { recording ->
                     RecordingRow(
                         recording = recording,
-                        onDelete = { viewModel.deleteRecording(recording.id) },
+                        playback = playback,
+                        onPlayPause = { viewModel.togglePlayback(recording) },
+                        onSeek = viewModel::seekPlayback,
+                        onTranscribe = { onOpenTranscript(recording.id) },
+                        onDelete = { pendingDelete = recording },
                     )
                 }
             }
         }
+    }
+
+    pendingDelete?.let { recording ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Eliminar grabaci\u00f3n") },
+            text = {
+                Text(
+                    "\u00bfEliminar \"${recording.title}\"? Se borrar\u00e1 el audio y su " +
+                        "transcripci\u00f3n. Esta acci\u00f3n no se puede deshacer.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteRecording(recording.id)
+                        pendingDelete = null
+                    },
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text("Cancelar")
+                }
+            },
+        )
     }
 }
 
@@ -321,56 +428,165 @@ private fun RecordButton(
 @Composable
 private fun RecordingRow(
     recording: Recording,
+    playback: PlaybackState,
+    onPlayPause: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onTranscribe: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val isActive = playback.isActiveFor(recording.id)
+    val isPlaying = isActive && playback.isPlaying
+    val durationMs = if (isActive) {
+        playback.durationMs.coerceAtLeast(recording.durationMs)
+    } else {
+        recording.durationMs
+    }
+    var dragPosition by remember(recording.id) { mutableStateOf<Float?>(null) }
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onTranscribe),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
         ),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
+        Column {
+            Row(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(
+                        start = 16.dp,
+                        top = 12.dp,
+                        bottom = 4.dp,
+                        end = 4.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Mic,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isPlaying) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = null,
+                        tint = if (isPlaying) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = recording.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = buildString {
+                            append(RecordingService.formatElapsed(recording.durationMs))
+                            append(" · ")
+                            append(formatTimestamp(recording.createdAt))
+                            append(statusSuffix(recording.status))
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onPlayPause) {
+                    Icon(
+                        imageVector = if (isPlaying) {
+                            Icons.Rounded.Pause
+                        } else {
+                            Icons.Rounded.PlayArrow
+                        },
+                        contentDescription = if (isPlaying) {
+                            "Pausar grabaci\u00f3n"
+                        } else {
+                            "Reproducir grabaci\u00f3n"
+                        },
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = recording.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    text = buildString {
-                        append(RecordingService.formatElapsed(recording.durationMs))
-                        append(" · ")
-                        append(formatTimestamp(recording.createdAt))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onTranscribe) {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        when (recording.status) {
+                            RecordingStatus.TRANSCRIBED -> "Ver transcripción"
+                            RecordingStatus.TRANSCRIBING -> "Ver progreso"
+                            else -> "Transcribir"
+                        },
+                    )
+                }
+                TextButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Rounded.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Eliminar")
+                }
+            }
+
+            if (isActive) {
+                val max = durationMs.coerceAtLeast(1L)
+                val position = (dragPosition ?: playback.positionMs.toFloat())
+                    .coerceIn(0f, max.toFloat())
+                Slider(
+                    value = position,
+                    onValueChange = { dragPosition = it },
+                    onValueChangeFinished = {
+                        dragPosition?.let { onSeek(it.toLong()) }
+                        dragPosition = null
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    valueRange = 0f..max.toFloat(),
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Rounded.Delete,
-                    contentDescription = "Eliminar grabación",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = RecordingService.formatElapsed(position.toLong()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = RecordingService.formatElapsed(durationMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -378,6 +594,13 @@ private fun RecordingRow(
 
 private fun formatTimestamp(timestamp: Long): String =
     SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(timestamp))
+
+private fun statusSuffix(status: RecordingStatus): String = when (status) {
+    RecordingStatus.TRANSCRIBED -> " · transcrita"
+    RecordingStatus.TRANSCRIBING -> " · transcribiendo…"
+    RecordingStatus.ERROR -> " · error"
+    else -> ""
+}
 
 private fun Context.hasAudioPermission(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==

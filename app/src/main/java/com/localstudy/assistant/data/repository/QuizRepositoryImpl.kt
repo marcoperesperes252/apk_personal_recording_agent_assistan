@@ -18,11 +18,18 @@ class QuizRepositoryImpl @Inject constructor(
     override fun observeQuizzes(): Flow<List<Quiz>> =
         quizDao.observeAll().map { quizzes -> quizzes.map { it.toDomain() } }
 
+    override fun observeQuizzesForDocument(documentId: String): Flow<List<Quiz>> =
+        quizDao.observeByDocument(documentId).map { quizzes -> quizzes.map { it.toDomain() } }
+
     override suspend fun saveQuiz(quiz: Quiz) {
         quizDao.upsert(quiz.toEntity())
     }
 
     override suspend fun deleteQuiz(quizId: String) {
         quizDao.deleteById(quizId)
+    }
+
+    override suspend fun deleteQuizzesForDocument(documentId: String) {
+        quizDao.deleteByDocument(documentId)
     }
 }

@@ -15,3 +15,10 @@
 
 # Hilt
 -keep class dagger.hilt.** { *; }
+
+# JNI whisper.cpp: los nombres de clase y método forman parte del símbolo nativo.
+-keep class com.localstudy.assistant.engine.NativeWhisper { *; }
+-keep interface com.localstudy.assistant.engine.WhisperProgressListener { *; }
+
+# PDFBox referencia un decodificador JPEG 2000 opcional que no se incluye.
+-dontwarn com.gemalto.jp2.JP2Decoder

@@ -9,4 +9,6 @@ data class DocumentEntity(
     val title: String,
     val pdfPath: String,
     val importedAt: Long,
+    val text: String = "",
+    val pageCount: Int = 0,
 )

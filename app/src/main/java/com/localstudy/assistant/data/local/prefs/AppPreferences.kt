@@ -16,6 +16,10 @@ private object PrefKeys {
     val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     val SELECTED_STT_MODEL = stringPreferencesKey("selected_stt_model")
     val SELECTED_LLM_MODEL = stringPreferencesKey("selected_llm_model")
+    val SELECTED_TTS_MODEL = stringPreferencesKey("selected_tts_model")
+    val SELECTED_VAD_MODEL = stringPreferencesKey("selected_vad_model")
+    val AUTO_TRANSCRIBE = booleanPreferencesKey("auto_transcribe")
+    val AUTO_SUMMARY = booleanPreferencesKey("auto_summary")
 }
 
 @Singleton
@@ -38,6 +42,30 @@ class AppPreferences @Inject constructor(
         prefs[PrefKeys.SELECTED_LLM_MODEL]
     }
 
+    val selectedTtsModelId: Flow<String?> = dataStore.data.map { prefs ->
+        prefs[PrefKeys.SELECTED_TTS_MODEL]
+    }
+
+    val selectedVadModelId: Flow<String?> = dataStore.data.map { prefs ->
+        prefs[PrefKeys.SELECTED_VAD_MODEL]
+    }
+
+    val autoTranscribe: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[PrefKeys.AUTO_TRANSCRIBE] ?: true
+    }
+
+    val autoSummary: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[PrefKeys.AUTO_SUMMARY] ?: true
+    }
+
+    suspend fun setAutoTranscribe(value: Boolean) {
+        dataStore.edit { prefs -> prefs[PrefKeys.AUTO_TRANSCRIBE] = value }
+    }
+
+    suspend fun setAutoSummary(value: Boolean) {
+        dataStore.edit { prefs -> prefs[PrefKeys.AUTO_SUMMARY] = value }
+    }
+
     suspend fun setMaxRecordingMinutes(value: Int) {
         require(value > 0) { "La duración máxima debe ser positiva" }
         dataStore.edit { prefs -> prefs[PrefKeys.MAX_RECORDING_MINUTES] = value }
@@ -58,6 +86,20 @@ class AppPreferences @Inject constructor(
         dataStore.edit { prefs ->
             if (modelId == null) prefs.remove(PrefKeys.SELECTED_LLM_MODEL)
             else prefs[PrefKeys.SELECTED_LLM_MODEL] = modelId
+        }
+    }
+
+    suspend fun setSelectedTtsModel(modelId: String?) {
+        dataStore.edit { prefs ->
+            if (modelId == null) prefs.remove(PrefKeys.SELECTED_TTS_MODEL)
+            else prefs[PrefKeys.SELECTED_TTS_MODEL] = modelId
+        }
+    }
+
+    suspend fun setSelectedVadModel(modelId: String?) {
+        dataStore.edit { prefs ->
+            if (modelId == null) prefs.remove(PrefKeys.SELECTED_VAD_MODEL)
+            else prefs[PrefKeys.SELECTED_VAD_MODEL] = modelId
         }
     }
 

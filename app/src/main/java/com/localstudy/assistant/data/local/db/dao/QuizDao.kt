@@ -12,7 +12,10 @@ interface QuizDao {
     @Query("SELECT * FROM quizzes ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<QuizEntity>>
 
-    @Query("SELECT * FROM quizzes WHERE documentId = :documentId ORDER BY createdAt DESC")
+    @Query(
+        "SELECT * FROM quizzes WHERE documentId = :documentId " +
+            "OR documentIdsJson LIKE '%\"' || :documentId || '\"%' ORDER BY createdAt DESC",
+    )
     fun observeByDocument(documentId: String): Flow<List<QuizEntity>>
 
     @Upsert
@@ -20,4 +23,10 @@ interface QuizDao {
 
     @Query("DELETE FROM quizzes WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query(
+        "DELETE FROM quizzes WHERE documentId = :documentId " +
+            "OR documentIdsJson LIKE '%\"' || :documentId || '\"%'",
+    )
+    suspend fun deleteByDocument(documentId: String)
 }

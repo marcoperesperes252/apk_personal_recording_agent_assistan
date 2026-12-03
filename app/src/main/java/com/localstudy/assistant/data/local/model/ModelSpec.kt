@@ -5,7 +5,7 @@ enum class ModelType {
     /** Transcripción de voz (whisper.cpp). */
     STT,
 
-    /** Modelo de lenguaje para resúmenes y exámenes (llama.cpp). */
+    /** Modelo de lenguaje para resúmenes y cuestionarios (llama.cpp). */
     LLM,
 
     /** Voz sintética (Piper). */
@@ -31,6 +31,8 @@ data class ModelSpec(
     val sha256: String,
     val type: ModelType,
     val minRamGb: Int,
+    val recommendedRamGb: Int = minRamGb,
+    val recommendedCores: Int = 2,
     val license: String,
     val description: String = "",
 ) {

@@ -63,7 +63,7 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun LocalStudyTheme(
+fun MinutaAITheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
@@ -80,7 +80,7 @@ fun LocalStudyTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = LocalStudyTypography,
+        typography = MinutaAITypography,
         content = content,
     )
 }

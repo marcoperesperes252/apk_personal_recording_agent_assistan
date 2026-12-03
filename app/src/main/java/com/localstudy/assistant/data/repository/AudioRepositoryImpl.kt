@@ -23,6 +23,9 @@ class AudioRepositoryImpl @Inject constructor(
     override fun observeRecordings(): Flow<List<Recording>> =
         recordingDao.observeAll().map { recordings -> recordings.map { it.toDomain() } }
 
+    override fun observeRecording(recordingId: String): Flow<Recording?> =
+        recordingDao.observeById(recordingId).map { it?.toDomain() }
+
     override fun observeTranscript(recordingId: String): Flow<Transcript?> =
         transcriptDao.observeByRecording(recordingId).map { row ->
             row?.transcript?.toDomain(row.segments)
@@ -35,6 +38,9 @@ class AudioRepositoryImpl @Inject constructor(
     override suspend fun updateStatus(recordingId: String, status: RecordingStatus) {
         recordingDao.updateStatus(recordingId, status)
     }
+
+    override suspend fun tryMarkTranscribing(recordingId: String): Boolean =
+        recordingDao.updateStatusIfDifferent(recordingId, RecordingStatus.TRANSCRIBING) > 0
 
     override suspend fun deleteRecording(recordingId: String) {
         recordingDao.deleteById(recordingId)

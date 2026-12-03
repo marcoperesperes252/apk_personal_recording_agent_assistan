@@ -22,4 +22,5 @@ data class TranscriptEntity(
     val recordingId: String,
     val fullText: String,
     val language: String,
+    val summary: String = "",
 )

@@ -1,18 +1,18 @@
 # Implementation Spec: App Android de Productividad Offline con IA Local
 
-**Nombre clave del proyecto:** LocalStudyAssistant
+**Nombre clave del proyecto:** MinutaAI
 **Versión del documento:** 1.0
 **Objetivo:** Servir como especificación técnica ejecutable para un agente de codificación
 (Claude Code, Cursor, Copilot Workspace, etc.) que construirá la aplicación desde cero.
 
 ## 1. Visión General del Producto
 
-Una aplicación Android 100% offline (tras la descarga inicial de modelos) que permite a
-estudiantes:
+Una aplicación Android 100% offline (tras la descarga inicial de modelos) que funciona
+como una secretaria de reuniones con IA para equipos y personas que necesitan tomar notas:
 
-- Grabar clases o reuniones y transcribirlas automáticamente.
+- Grabar reuniones, entrevistas o notas de voz y transcribirlas automáticamente.
 - Resumir la transcripción y extraer tareas/notas con un LLM local.
-- Importar documentos PDF y generar exámenes de autoevaluación basados en su contenido.
+- Importar documentos PDF y generar cuestionarios de verificación basados en su contenido.
 - Interactuar por voz con un asistente local (VAD → STT → LLM → TTS).
 
 **Principio rector:** Privacidad total. Ningún dato del usuario (audio, documentos, texto)
@@ -81,7 +81,7 @@ android {
 ```text
 app/src/main/
 ├── java/com/localstudy/assistant/
-│   ├── LocalStudyApp.kt                      # Application class
+│   ├── MinutaAIApp.kt                        # Application class
 │   ├── di/                                    # Hilt modules
 │   │   ├── DatabaseModule.kt
 │   │   ├── EngineModule.kt
@@ -314,13 +314,13 @@ Caso de uso (`GenerateQuizUseCase.kt`):
    a. Llamar a LlamaEngine.generate(prompt, grammar="quiz.gbnf").
    b. Parsear el JSON (garantizado por GBNF).
 5. Merge de todos los quizzes → guardar en Room.
-6. Emitir el examen al ViewModel.
+6. Emitir el cuestionario al ViewModel.
 ```
 
 Prompt del sistema (`assets/prompts/quiz_system.txt`):
 
 ```text
-Eres un profesor experto diseñando exámenes de autoevaluación.
+Eres un asistente experto diseñando cuestionarios de verificación.
 Tu tarea es generar EXACTAMENTE 3 preguntas de opción múltiple
 basadas ÚNICAMENTE en el texto proporcionado.
 
@@ -472,7 +472,7 @@ El agente debe implementar en este orden (cada milestone debe compilar y pasar t
 - [ ] Lógica de chunking.
 - [ ] GenerateQuizUseCase con gramática GBNF.
 - [ ] UI de documentos y quizzes.
-- [ ] Test: importar PDF de prueba (10 páginas) y generar examen.
+- [ ] Test: importar PDF de prueba (10 páginas) y generar cuestionario.
 
 ### Milestone 7: Asistente de Voz
 
@@ -531,7 +531,7 @@ Para cada milestone, el agente debe entregar:
 
 Prompt inicial sugerido:
 
-> "Vas a construir una aplicación Android llamada LocalStudyAssistant siguiendo la
+> "Vas a construir una aplicación Android llamada MinutaAI siguiendo la
 > especificación en IMPLEMENTATION_SPEC.md. Comienza por el Milestone 1. Antes de escribir
 > código, confirma:
 >

@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.localstudy.assistant.data.local.model.DeviceCapabilities
+import com.localstudy.assistant.data.local.model.ModelAssessment
 import com.localstudy.assistant.data.local.model.ModelSpec
 import com.localstudy.assistant.data.local.model.ModelState
 import com.localstudy.assistant.data.local.model.ModelType
@@ -66,6 +69,10 @@ fun SettingsScreen(
     val maxMinutes by viewModel.maxRecordingMinutes.collectAsStateWithLifecycle()
     val selectedStt by viewModel.selectedSttModelId.collectAsStateWithLifecycle()
     val selectedLlm by viewModel.selectedLlmModelId.collectAsStateWithLifecycle()
+    val selectedTts by viewModel.selectedTtsModelId.collectAsStateWithLifecycle()
+    val selectedVad by viewModel.selectedVadModelId.collectAsStateWithLifecycle()
+    val autoTranscribe by viewModel.autoTranscribe.collectAsStateWithLifecycle()
+    val autoSummary by viewModel.autoSummary.collectAsStateWithLifecycle()
     val errorMessage by viewModel.error.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -88,13 +95,19 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                SectionTitle("Modelos de IA")
+                SectionTitle("Recursos de voz y texto")
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Se descargan solo cuando los necesitas y se verifican con SHA-256. " +
-                        "Ninguna llamada sale del dispositivo.",
+                    text = "Se descargan solo cuando los necesitas y se comprueban antes de " +
+                        "usarlos. Ninguna llamada sale del dispositivo.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                DeviceRecommendationCard(
+                    device = viewModel.device,
+                    recommendedStt = viewModel.recommendedStt,
+                    recommendedLlm = viewModel.recommendedLlm,
                 )
             }
 
@@ -104,6 +117,8 @@ fun SettingsScreen(
                 ModelCard(
                     spec = spec,
                     state = modelStates[spec.id] ?: ModelState.NotDownloaded,
+                    assessment = viewModel.assessmentOf(spec),
+                    isRecommended = viewModel.recommendedStt?.id == spec.id,
                     isSelected = selectedStt == spec.id,
                     onDownload = { viewModel.download(spec) },
                     onPause = { viewModel.pause(spec) },
@@ -112,12 +127,14 @@ fun SettingsScreen(
                 )
             }
 
-            item { ModelGroupHeader("Resúmenes y exámenes") }
+            item { ModelGroupHeader("Resúmenes y cuestionarios") }
 
             items(llmModels, key = { it.id }) { spec ->
                 ModelCard(
                     spec = spec,
                     state = modelStates[spec.id] ?: ModelState.NotDownloaded,
+                    assessment = viewModel.assessmentOf(spec),
+                    isRecommended = viewModel.recommendedLlm?.id == spec.id,
                     isSelected = selectedLlm == spec.id,
                     onDownload = { viewModel.download(spec) },
                     onPause = { viewModel.pause(spec) },
@@ -132,11 +149,24 @@ fun SettingsScreen(
                 ModelCard(
                     spec = spec,
                     state = modelStates[spec.id] ?: ModelState.NotDownloaded,
-                    isSelected = false,
+                    assessment = viewModel.assessmentOf(spec),
+                    isRecommended = false,
+                    isSelected = when (spec.type) {
+                        ModelType.TTS_VOICE -> selectedTts == spec.id
+                        ModelType.VAD -> selectedVad == spec.id
+                        else -> false
+                    },
+                    canSelect = !spec.fileName.endsWith(".json"),
                     onDownload = { viewModel.download(spec) },
                     onPause = { viewModel.pause(spec) },
                     onDelete = { viewModel.delete(spec) },
-                    onSelect = {},
+                    onSelect = {
+                        when (spec.type) {
+                            ModelType.TTS_VOICE -> viewModel.selectTtsModel(spec.id)
+                            ModelType.VAD -> viewModel.selectVadModel(spec.id)
+                            else -> Unit
+                        }
+                    },
                 )
             }
 
@@ -165,6 +195,54 @@ fun SettingsScreen(
 
             item {
                 Spacer(Modifier.height(10.dp))
+                SectionTitle("Procesamiento automático")
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Transcribir al guardar",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "La transcripción se procesa en segundo plano al terminar " +
+                                "una grabación o importar un archivo.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = autoTranscribe,
+                        onCheckedChange = viewModel::setAutoTranscribe,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Generar resumen",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "Destaca las ideas clave y las tareas de la transcripción.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = autoSummary,
+                        onCheckedChange = viewModel::setAutoSummary,
+                    )
+                }
+            }
+
+            item {
+                Spacer(Modifier.height(10.dp))
                 SectionTitle("Privacidad")
                 Spacer(Modifier.height(8.dp))
                 Surface(
@@ -176,7 +254,7 @@ fun SettingsScreen(
                         text = "El audio, los documentos y las transcripciones se guardan solo en " +
                             "este dispositivo. La copia de seguridad de Android está desactivada y " +
                             "no se envía ninguna telemetría. La red únicamente se usa para " +
-                            "descargar los modelos que elijas.",
+                            "descargar los recursos que elijas.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
@@ -197,6 +275,57 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
+private fun DeviceRecommendationCard(
+    device: DeviceCapabilities,
+    recommendedStt: ModelSpec?,
+    recommendedLlm: ModelSpec?,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+        ),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Recomendado para tu dispositivo",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "${device.deviceName} · ${formatRam(device.totalRamGb)} de RAM · " +
+                    "${device.cpuCores} núcleos · ${formatSize(device.availableStorageBytes)} " +
+                    "libres · Android API ${device.androidSdk}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Transcripción: ${recommendedStt?.name ?: "Ninguno disponible"}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Text(
+                text = "Texto: " + (
+                    recommendedLlm?.name
+                        ?: "no recomendado; el resumen funciona sin este recurso"
+                    ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Los recursos que no caben o consumirían demasiada batería se " +
+                    "bloquean automáticamente.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
 private fun ModelGroupHeader(text: String) {
     Spacer(Modifier.height(6.dp))
     Text(
@@ -210,7 +339,10 @@ private fun ModelGroupHeader(text: String) {
 private fun ModelCard(
     spec: ModelSpec,
     state: ModelState,
+    assessment: ModelAssessment,
+    isRecommended: Boolean,
     isSelected: Boolean,
+    canSelect: Boolean = true,
     onDownload: () -> Unit,
     onPause: () -> Unit,
     onDelete: () -> Unit,
@@ -229,6 +361,13 @@ private fun ModelCard(
                         text = spec.name,
                         style = MaterialTheme.typography.bodyLarge,
                     )
+                    if (isRecommended) {
+                        Text(
+                            text = "Recomendado para este dispositivo",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     Text(
                         text = "${formatSize(spec.sizeBytes)} · ${spec.license} · " +
                             "${spec.minRamGb} GB de RAM",
@@ -254,14 +393,29 @@ private fun ModelCard(
                 )
             }
 
+            assessment.reason?.let { reason ->
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = reason,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (assessment.canDownload) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                )
+            }
+
             Spacer(Modifier.height(10.dp))
             ModelStateRow(
                 state = state,
+                canDownload = assessment.canDownload,
                 onDownload = onDownload,
                 onPause = onPause,
                 onDelete = onDelete,
                 onSelect = onSelect,
                 showSelect = isSelected,
+                canSelect = canSelect,
             )
         }
     }
@@ -270,22 +424,30 @@ private fun ModelCard(
 @Composable
 private fun ModelStateRow(
     state: ModelState,
+    canDownload: Boolean,
     onDownload: () -> Unit,
     onPause: () -> Unit,
     onDelete: () -> Unit,
     onSelect: () -> Unit,
     showSelect: Boolean,
+    canSelect: Boolean,
 ) {
     when (state) {
         is ModelState.NotDownloaded -> {
-            Button(onClick = onDownload) {
-                Icon(
-                    imageVector = Icons.Rounded.Download,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Descargar")
+            if (canDownload) {
+                Button(onClick = onDownload) {
+                    Icon(
+                        imageVector = Icons.Rounded.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Descargar")
+                }
+            } else {
+                OutlinedButton(onClick = {}, enabled = false) {
+                    Text("No disponible para este dispositivo")
+                }
             }
         }
 
@@ -330,6 +492,7 @@ private fun ModelStateRow(
                 Spacer(Modifier.height(4.dp))
                 OutlinedButton(
                     onClick = onDownload,
+                    enabled = canDownload,
                     modifier = Modifier.align(Alignment.End),
                 ) {
                     Icon(
@@ -345,7 +508,7 @@ private fun ModelStateRow(
 
         is ModelState.Verifying -> {
             Text(
-                text = "Verificando SHA-256…",
+                text = "Comprobando archivo…",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -381,13 +544,13 @@ private fun ModelStateRow(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (!showSelect) {
+                    if (canSelect && !showSelect) {
                         TextButton(onClick = onSelect) { Text("Usar") }
                     }
                     IconButton(onClick = onDelete) {
                         Icon(
                             imageVector = Icons.Rounded.Delete,
-                            contentDescription = "Eliminar modelo",
+                            contentDescription = "Eliminar recurso",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -405,6 +568,7 @@ private fun ModelStateRow(
                 Spacer(Modifier.height(4.dp))
                 TextButton(
                     onClick = onDownload,
+                    enabled = canDownload,
                     modifier = Modifier.align(Alignment.End),
                 ) { Text("Reintentar") }
             }
@@ -413,6 +577,9 @@ private fun ModelStateRow(
 }
 
 /** Formatea un tamaño en bytes como `74 MB` o `1.04 GB`. */
+private fun formatRam(gigabytes: Double): String =
+    String.format(Locale.getDefault(), "%.2f GB", gigabytes)
+
 private fun formatSize(bytes: Long): String {
     val mb = bytes / (1024.0 * 1024.0)
     return if (mb >= 1024) {

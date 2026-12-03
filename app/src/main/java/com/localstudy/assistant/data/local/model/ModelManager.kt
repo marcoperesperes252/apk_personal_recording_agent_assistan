@@ -28,6 +28,7 @@ import javax.inject.Singleton
 class ModelManager @Inject constructor(
     private val downloader: ModelDownloader,
     private val workManager: WorkManager,
+    private val advisor: ModelAdvisor,
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -69,6 +70,13 @@ class ModelManager @Inject constructor(
 
     /** Encola la descarga. Si ya había una descarga pausada, continúa desde el `.part`. */
     fun startDownload(spec: ModelSpec) {
+        val assessment = advisor.assess(spec)
+        if (!assessment.canDownload) {
+            _error.value = assessment.reason
+                ?: "El modelo no es compatible con este dispositivo"
+            return
+        }
+
         val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
             .setInputData(workDataOf(ModelDownloadWorker.KEY_MODEL_ID to spec.id))
             .addTag(TAG_DOWNLOAD)

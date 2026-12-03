@@ -93,6 +93,21 @@ class EntityMappersTest {
     }
 
     @Test
+    fun `quiz round trip preserves all source document ids`() {
+        val quiz = Quiz(
+            id = "quiz-multi",
+            documentId = "doc-1",
+            createdAt = 1L,
+            questions = emptyList(),
+            documentIds = listOf("doc-1", "doc-2", "doc-3"),
+        )
+
+        val restored = quiz.toEntity().toDomain()
+
+        assertEquals(listOf("doc-1", "doc-2", "doc-3"), restored.documentIds)
+    }
+
+    @Test
     fun `invalid quiz json degrades to an empty question list`() {
         val entity = QuizEntity(
             id = "quiz-1",

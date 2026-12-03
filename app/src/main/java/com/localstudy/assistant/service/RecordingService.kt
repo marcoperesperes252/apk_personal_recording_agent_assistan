@@ -25,6 +25,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.localstudy.assistant.R
 import com.localstudy.assistant.data.local.prefs.AppPreferences
+import com.localstudy.assistant.data.transcription.TranscriptionScheduler
 import com.localstudy.assistant.domain.model.Recording
 import com.localstudy.assistant.domain.model.RecordingState
 import com.localstudy.assistant.domain.model.RecordingStatus
@@ -73,12 +74,18 @@ class RecordingService : Service() {
     @Inject
     lateinit var appPreferences: AppPreferences
 
+    @Inject
+    lateinit var transcriptionScheduler: TranscriptionScheduler
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var recordingJob: Job? = null
     private var notificationJob: Job? = null
     private var recordingCallback: AudioManager.AudioRecordingCallback? = null
+
+    @Volatile
+    private var activeRecorder: AudioRecord? = null
 
     @Volatile
     private var stopRequested = false
@@ -103,6 +110,9 @@ class RecordingService : Service() {
             ACTION_STOP -> {
                 if (recordingJob?.isActive == true) {
                     stopRequested = true
+                    // AudioRecord.read() es bloqueante: hay que detenerlo para que el
+                    // bucle salga aunque no lleguen más muestras del micrófono.
+                    runCatching { activeRecorder?.stop() }
                 } else {
                     stopForegroundCompat()
                     stopSelf()
@@ -117,8 +127,21 @@ class RecordingService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Si el usuario cierra la app desde recientes, detenemos la captura para que
+        // no quede una grabación ni una notificación fantasma.
+        stopRequested = true
+        runCatching { activeRecorder?.stop() }
+        if (recordingJob?.isActive != true) {
+            stopForegroundCompat()
+            stopSelf()
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         stopRequested = true
+        runCatching { activeRecorder?.stop() }
         recordingCallback?.let { callback ->
             runCatching {
                 (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)
@@ -126,7 +149,7 @@ class RecordingService : Service() {
             }
         }
         recordingCallback = null
-        notificationJob?.cancel()
+        stopForegroundCompat()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -163,6 +186,7 @@ class RecordingService : Service() {
                 val maxDurationMs = maxMinutes * 60_000L
 
                 recorder = createAudioRecord()
+                activeRecorder = recorder
                 writer = WavWriter(outputFile, SAMPLE_RATE)
                 recorder.startRecording()
                 registerInterruptionListener()
@@ -180,7 +204,9 @@ class RecordingService : Service() {
                 while (isActive && !stopRequested) {
                     val read = recorder.read(samples, 0, samples.size)
                     if (read < 0) {
-                        failure = "Error de captura de audio (código $read)"
+                        if (!stopRequested) {
+                            failure = "Error de captura de audio (código $read)"
+                        }
                         break
                     }
                     if (read == 0) continue
@@ -218,6 +244,7 @@ class RecordingService : Service() {
                 failure = error.message ?: "Fallo inesperado al grabar"
             } finally {
                 unregisterInterruptionListener()
+                activeRecorder = null
                 runCatching { recorder?.stop() }
                 runCatching { recorder?.release() }
                 runCatching { writer?.finalize() }
@@ -254,6 +281,11 @@ class RecordingService : Service() {
     }
 
     private fun createAudioRecord(): AudioRecord {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            throw SecurityException("Falta el permiso de micrófono")
+        }
         val minBufferSize = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
         if (minBufferSize <= 0) {
             throw IllegalStateException("El dispositivo no admite la captura a $SAMPLE_RATE Hz")
@@ -308,11 +340,12 @@ class RecordingService : Service() {
             status = RecordingStatus.RECORDED,
         )
         audioRepository.saveRecording(recording)
+        transcriptionScheduler.enqueue(recording.id)
     }
 
     private fun defaultTitle(): String {
         val stamp = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date())
-        return "Clase $stamp"
+        return "Reunión $stamp"
     }
 
     private fun hasRecordPermission(): Boolean =
@@ -327,10 +360,10 @@ class RecordingService : Service() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Grabación de clases",
+            "Grabación de reuniones",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Notificación persistente mientras se graba una clase"
+            description = "Notificación persistente mientras se graba una reunión"
             setShowBadge(false)
         }
         getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
@@ -339,7 +372,7 @@ class RecordingService : Service() {
     private fun startNotificationTicker() {
         notificationJob?.cancel()
         notificationJob = serviceScope.launch {
-            while (isActive) {
+            while (isActive && isForeground) {
                 val elapsed = SystemClock.elapsedRealtime() - recordingStartedAtElapsed
                 runCatching {
                     val manager = getSystemService(NotificationManager::class.java)
@@ -370,7 +403,7 @@ class RecordingService : Service() {
         ).build()
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Grabando clase")
+            .setContentTitle("Grabando reunión")
             .setContentText(formatElapsed(elapsedMs))
             .setSmallIcon(R.drawable.ic_mic_notification)
             .setContentIntent(contentIntent)
@@ -394,9 +427,16 @@ class RecordingService : Service() {
     }
 
     private fun stopForegroundCompat() {
-        if (!isForeground) return
+        // Cancelar el ticker antes de quitar la notificación evita que vuelva a
+        // publicarse después de detener el servicio.
+        notificationJob?.cancel()
+        notificationJob = null
+        val wasForeground = isForeground
         isForeground = false
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        if (wasForeground) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
+        getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
     }
 
     // endregion

@@ -26,6 +26,7 @@ class ModelDownloadWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted workerParams: WorkerParameters,
     private val downloader: ModelDownloader,
+    private val advisor: ModelAdvisor,
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
@@ -33,6 +34,18 @@ class ModelDownloadWorker @AssistedInject constructor(
             ?: return Result.failure(workDataOf(KEY_ERROR to "Falta el identificador del modelo"))
         val spec = ModelCatalog.byId(modelId)
             ?: return Result.failure(workDataOf(KEY_ERROR to "El modelo $modelId no está en el catálogo"))
+
+        val assessment = advisor.assess(spec)
+        if (!assessment.canDownload) {
+            return Result.failure(
+                workDataOf(
+                    KEY_ERROR to (
+                        assessment.reason
+                            ?: "El modelo no es compatible con este dispositivo"
+                        ),
+                ),
+            )
+        }
 
         startForegroundSafely(spec)
 

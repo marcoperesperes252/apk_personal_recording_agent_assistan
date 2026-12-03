@@ -18,6 +18,9 @@ class DocumentRepositoryImpl @Inject constructor(
     override fun observeDocuments(): Flow<List<Document>> =
         documentDao.observeAll().map { documents -> documents.map { it.toDomain() } }
 
+    override fun observeDocument(documentId: String): Flow<Document?> =
+        documentDao.observeById(documentId).map { it?.toDomain() }
+
     override suspend fun saveDocument(document: Document) {
         documentDao.upsert(document.toEntity())
     }
